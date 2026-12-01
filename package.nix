@@ -108,7 +108,7 @@
 
   flagArgs =
     lib.concatMapStringsSep " " (
-      argument: "--add-flags ${lib.escapeShellArg argument}"
+      argument: "--add-flag ${lib.escapeShellArg argument}"
     )
     commandLineArgs;
 
