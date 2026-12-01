@@ -112,8 +112,8 @@
       };
       updateUrl = mkOption {
         type = types.str;
-        default = "https://clients2.google.com/service/update2/crx";
-        description = "Extension update manifest URL.";
+        default = "https://update-url-to-be-replaced.qjz9zk";
+        description = "Extension update manifest URL. The default is the placeholder Helium swaps for its services proxy, so web store extensions install only once Helium services are consented to; Helium sends no prodversion to clients2.google.com, which then reports no update.";
       };
       crxPath = mkOption {
         type = types.nullOr types.path;
