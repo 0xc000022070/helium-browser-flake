@@ -1,0 +1,85 @@
+name: Update Helium Browser
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 * * * *"
+
+jobs:
+  update:
+    name: Resolve latest releases
+    runs-on: ubuntu-latest
+    outputs:
+      commit_message: ${{ steps.update.outputs.commit_message }}
+      sources: ${{ steps.update.outputs.sources }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Check if update is needed
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/update.sh --ci --only-check
+
+      - name: Update sources
+        id: update
+        if: steps.check.outputs.should_update == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/update.sh --ci
+          echo "sources=$(jq -c . sources.json)" >>"$GITHUB_OUTPUT"
+
+  verify:
+    name: Verify build (${{ matrix.os }})
+    needs: update
+    if: needs.update.outputs.commit_message != ''
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Apply updated sources
+        env:
+          SOURCES: ${{ needs.update.outputs.sources }}
+        run: jq . <<<"$SOURCES" >sources.json
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+
+      - name: Setup Nix cache
+        uses: DeterminateSystems/flakehub-cache-action@main
+
+      - name: Build and run
+        run: |
+          nix build -L .#default
+          ./result/bin/helium --version | grep -F "$(jq -r '.[].version' sources.json | sort -u | head -n 1)" || ./result/bin/helium --version
+
+      - name: Verify upstream code signature
+        if: runner.os == 'macOS'
+        run: .github/verify-signature.sh "$(readlink result)"
+
+  commit:
+    name: Commit update
+    needs: [update, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Apply updated sources
+        env:
+          SOURCES: ${{ needs.update.outputs.sources }}
+        run: jq . <<<"$SOURCES" >sources.json
+
+      - name: Commit changes
+        uses: stefanzweifel/git-auto-commit-action@v7
+        with:
+          commit_message: "${{ needs.update.outputs.commit_message }}"
+          file_pattern: sources.json
