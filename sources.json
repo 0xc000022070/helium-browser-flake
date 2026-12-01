@@ -2,16 +2,19 @@
   "x86_64-linux": {
     "version": "0.22.5.1",
     "url": "https://github.com/imputnet/helium-linux/releases/download/0.22.5.1/helium-0.22.5.1-x86_64_linux.tar.xz",
-    "hash": "sha256-LVuh4DxNoGHemt8rcUuWerVbewF7N82TCA/bl8ADiIY="
+    "hash": "sha256-LVuh4DxNoGHemt8rcUuWerVbewF7N82TCA/bl8ADiIY=",
+    "chromiumVersion": "158.0.8127.88"
   },
   "aarch64-linux": {
     "version": "0.22.5.1",
     "url": "https://github.com/imputnet/helium-linux/releases/download/0.22.5.1/helium-0.22.5.1-arm64_linux.tar.xz",
-    "hash": "sha256-bNfoVY3piOeFFTgjldmQBmtlG9MuyZcE/U/pQTtS6MM="
+    "hash": "sha256-bNfoVY3piOeFFTgjldmQBmtlG9MuyZcE/U/pQTtS6MM=",
+    "chromiumVersion": "158.0.8127.88"
   },
   "aarch64-darwin": {
     "version": "0.22.5.1",
     "url": "https://github.com/imputnet/helium-macos/releases/download/0.22.5.1/helium_0.22.5.1_arm64-macos.dmg",
-    "hash": "sha256-fXgPOc9TLt0FVn0JhNc+Cyvy1Q/Lyd/JsLa0bhlEhLM="
+    "hash": "sha256-fXgPOc9TLt0FVn0JhNc+Cyvy1Q/Lyd/JsLa0bhlEhLM=",
+    "chromiumVersion": "158.0.8127.88"
   }
 }

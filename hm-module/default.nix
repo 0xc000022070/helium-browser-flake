@@ -104,6 +104,17 @@
     };
   });
 
+  defaultPackage = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+
+  servicesDisabled =
+    lib.any (profile: profile.services.enable == false || profile.services.extensionProxy == false)
+    (builtins.attrValues cfg.profiles);
+
+  webStoreUpdateUrl =
+    if servicesDisabled
+    then "https://clients2.google.com/service/update2/crx?prodversion=${cfg.package.chromiumVersion or defaultPackage.chromiumVersion}"
+    else "https://update-url-to-be-replaced.qjz9zk";
+
   extensionType = types.submodule {
     options = {
       id = mkOption {
@@ -112,8 +123,9 @@
       };
       updateUrl = mkOption {
         type = types.str;
-        default = "https://update-url-to-be-replaced.qjz9zk";
-        description = "Extension update manifest URL. The default is the placeholder Helium swaps for its services proxy, so web store extensions install only once Helium services are consented to; Helium sends no prodversion to clients2.google.com, which then reports no update.";
+        default = webStoreUpdateUrl;
+        defaultText = lib.literalMD "Helium's extension proxy, or the Chrome Web Store when a profile disables services or the extension proxy";
+        description = "Extension update manifest URL. Helium routes the default proxy URL through its services, which need the user's consent in Helium; with services or the extension proxy disabled in any declared profile, the default asks the Chrome Web Store directly.";
       };
       crxPath = mkOption {
         type = types.nullOr types.path;
@@ -271,7 +283,7 @@ in {
 
     package = mkOption {
       type = types.nullOr types.package;
-      default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      default = defaultPackage;
       defaultText = "helium-browser-flake.packages.\${pkgs.system}.default";
       description = "Helium package to install and configure.";
     };

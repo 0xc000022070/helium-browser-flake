@@ -50,6 +50,26 @@ jobs:
       - name: Check flake against nixos-unstable and home-manager master
         run: nix flake check --no-build --all-systems --no-write-lock-file --override-input nixpkgs github:NixOS/nixpkgs/nixos-unstable --override-input home-manager github:nix-community/home-manager
 
+  e2e-linux:
+    name: Activate and install extensions (${{ matrix.os }})
+    if: github.event_name != 'schedule'
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+
+      - name: Allow the Chromium sandbox user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Activate and run
+        run: .github/e2e.sh
+
   flake-check-darwin:
     name: Check flake (aarch64-darwin)
     if: github.event_name != 'schedule'
@@ -71,4 +91,4 @@ jobs:
         run: .github/verify-signature.sh "$(nix build --no-link --print-out-paths .#default)"
 
       - name: Activate and run on macOS
-        run: .github/darwin-e2e.sh
+        run: .github/e2e.sh

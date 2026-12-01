@@ -77,7 +77,7 @@ All under `programs.helium-browser`.
 | `configDirectory` | User-data directory. `~/.config/net.imput.helium` on Linux, `~/Library/Application Support/net.imput.helium` on macOS. |
 | `commandLineArgs` | Flags passed on every launch through `helium`. |
 | `environment` | Environment variables set by the launcher. |
-| `extensions` | `{id, updateUrl}` or `{id, crxPath, version}`; installed on the next start. |
+| `extensions` | `{id, updateUrl}` or `{id, crxPath, version}`; installed on the next start. Web Store extensions go through Helium's extension proxy, which installs nothing until Helium services are accepted in the browser; a profile with `services.enable` or `services.extensionProxy` set to `false` switches the default `updateUrl` to the Chrome Web Store. |
 | `dictionaries` | Chromium-format dictionaries. |
 | `nativeMessagingHosts` | Packages providing native messaging hosts. |
 | `profiles.<name>.path` | Profile directory; `default` maps to `Default`. |

@@ -253,6 +253,7 @@ in
 
     passthru = {
       inherit commandLineArgs enablePrivateDesktopEntry environment;
+      inherit (variant) chromiumVersion;
     };
 
     meta = {

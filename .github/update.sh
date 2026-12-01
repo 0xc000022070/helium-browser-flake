@@ -103,9 +103,11 @@ update_os() {
         fi
 
         hash="sha256-$(printf '%b' "$(sed 's/../\\x&/g' <<<"$sha256")" | base64 -w0)"
+        chromium_version=$(curl -fsSL "https://raw.githubusercontent.com/imputnet/helium/${version%.*}/chromium_version.txt")
 
         jq --arg system "$system" --arg version "$version" --arg url "$url" --arg hash "$hash" \
-            '.[$system] = {version: $version, url: $url, hash: $hash}' sources.json >sources.json.tmp
+            --arg chromium "$chromium_version" \
+            '.[$system] = {version: $version, url: $url, hash: $hash, chromiumVersion: $chromium}' sources.json >sources.json.tmp
         mv sources.json.tmp sources.json
 
         echo "$system was updated to $version"

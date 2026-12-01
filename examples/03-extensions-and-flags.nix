@@ -17,5 +17,7 @@
     ];
 
     environment.TZ = "UTC";
+
+    profiles.default.services.enable = false;
   };
 }
