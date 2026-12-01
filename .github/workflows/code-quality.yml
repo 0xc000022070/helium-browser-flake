@@ -9,11 +9,11 @@ jobs:
       - name: Code checkout
         uses: actions/checkout@v7
 
-      - name: Setup Alejandra CLI
-        uses: 0xc000022070/setup-alejandra@v4.0.0
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
 
       - name: Check formatting
-        run: alejandra --check .
+        run: nix fmt -- --check .
 
   remove-dead-code:
     name: Remove dead code
