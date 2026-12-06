@@ -26,7 +26,8 @@ in {
     prefs["user_owned"] = {"kept": 1}
     write_json(preferences, prefs)
 
-    previous = read_json(owned)
+    # Simulate an ownership record written before profile modes were added.
+    previous = read_json(owned)[2]
     previous["helium"]["browser"]["zen_mode"] = True
     write_json(owned, previous)
 
@@ -36,7 +37,7 @@ in {
     check_declared(prefs)
     assert "zen_mode" not in prefs["helium"]["browser"], prefs
     assert prefs["user_owned"] == {"kept": 1}, prefs
-    assert "zen_mode" not in read_json(owned)["helium"]["browser"]
+    assert "zen_mode" not in read_json(owned)[2]["helium"]["browser"]
 
     helium("--headless --disable-gpu --dump-dom about:blank")
 
