@@ -262,6 +262,7 @@ in
       downloadPage = "https://github.com/imputnet/helium-linux/releases";
       license = lib.licenses.gpl3Only;
       mainProgram = "helium";
+      mainDarwinApp = "Helium.app";
       platforms = [
         "x86_64-linux"
         "aarch64-linux"
