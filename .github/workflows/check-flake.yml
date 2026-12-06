@@ -5,12 +5,16 @@ on:
     branches: [main]
     paths:
       - "**/*.nix"
+      - ".github/e2e.sh"
+      - ".github/wait-for-extension.py"
       - "flake.lock"
       - "sources.json"
 
   pull_request:
     paths:
       - "**/*.nix"
+      - ".github/e2e.sh"
+      - ".github/wait-for-extension.py"
       - "flake.lock"
       - "sources.json"
 
