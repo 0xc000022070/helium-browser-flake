@@ -52,6 +52,9 @@
     checks = forAllSystems (pkgs:
       {
         package = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+        preference-seeding = import ./tests/preference-seeding.nix {
+          inherit self pkgs home-manager;
+        };
       }
       // import (
         if pkgs.stdenv.hostPlatform.isLinux

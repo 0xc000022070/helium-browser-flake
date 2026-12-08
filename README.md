@@ -81,6 +81,7 @@ All under `programs.helium-browser`.
 | `dictionaries` | Chromium-format dictionaries. |
 | `nativeMessagingHosts` | Packages providing native messaging hosts. |
 | `profiles.<name>.path` | Profile directory; `default` maps to `Default`. |
+| `profiles.<name>.preferenceMode` | `managed` by default. Set to `seed` to apply each preference as a default when its declaration is added or changed. |
 | `profiles.<name>.appearance` | `layout` (`classic`, `compact`, `vertical`, `dynamic`), `verticalTabsRight`, `zenMode`, `zenModeSidebarPinned`, `zenModeTopChromePinned`, `centeredLocationBar`, `minimalLocationBar`, `roundedFrame`, `nativeFrameMaterials`. |
 | `profiles.<name>.toolbar` | `showBackButton`, `showReloadButton`, `showAvatarButton`, `showExtensionsButton`, `showMenuButton`, `showMediaButton`, `showZoomIndicator`, `showVerticalTabsCollapseButton`, `showDynamicNewTabButton`. |
 | `profiles.<name>.behavior` | `newTabNextToActive`, `mruTabCycling`, `shiftRightClickContextMenu`, `copyPageUrlShortcut`, `verticalCollapseShortcut`. |
@@ -98,7 +99,9 @@ Every typed option defaults to `null`, which leaves the preference to Helium.
 
 Helium keeps Chromium state: one `Preferences` JSON file per profile and a root `Local State`. The browser rewrites both, so they cannot be read-only links into the Nix store.
 
-On activation the module merges the declared leaves into those files and records which leaves it wrote. A leaf removed from the configuration is deleted from the file on the next activation. Everything undeclared, such as history, sessions, bookmarks and extension state, stays owned by the browser.
+On activation the module merges the declared leaves into managed profiles and Local State and records which leaves it wrote. A leaf removed from the configuration is deleted from the file on the next activation. Everything undeclared, such as history, sessions, bookmarks and extension state, stays owned by the browser.
+
+Set `profiles.default.preferenceMode = "seed";` to apply typed and raw settings as profile defaults. The first activation in seed mode applies all declared leaves. Later activations apply new or changed declarations, preserve browser edits to other preferences, and leave in place the current values of removed defaults. Switching modes applies the new declaration and starts a fresh record of managed or seeded values. Each profile can select its own mode, and Local State remains managed. If saving the state record fails after Preferences was written, the next activation can reapply those values.
 
 Helium overwrites the files when it exits, so activation skips the merge while Helium is running. Close it and activate again.
 
