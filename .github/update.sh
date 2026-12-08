@@ -58,7 +58,7 @@ update_os() {
     release=$(gh api "repos/imputnet/helium-$os/releases/latest")
     version=$(jq -r '.tag_name' <<<"$release")
 
-    updated=false
+    archs=
 
     for target in "$@"; do
         system=${target%%:*}
@@ -111,11 +111,11 @@ update_os() {
         mv sources.json.tmp sources.json
 
         echo "$system was updated to $version"
-        updated=true
+        archs="${archs:+$archs && }${system%%-*}"
     done
 
-    if $updated; then
-        commit_parts+=("$os to $version")
+    if [ -n "$archs" ]; then
+        commit_parts+=("$os @ $archs to $version")
     fi
 }
 
