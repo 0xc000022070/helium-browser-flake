@@ -1,45 +1,61 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+script_dir=$(dirname "${BASH_SOURCE[0]}")
+cd "${script_dir}/.."
 
-activation=$(nix build --impure --no-link --print-out-paths -f tests/e2e.nix)
-"$activation/activate"
+# Home Manager and Helium can leave state behind even when the test fails.
+scratch=$(mktemp -d)
+trap 'rm -rf -- "${scratch}"' EXIT
+export HOME="${scratch}/home"
+export XDG_CACHE_HOME="${HOME}/.cache"
+export XDG_CONFIG_HOME="${HOME}/.config"
+export XDG_DATA_HOME="${HOME}/.local/share"
+export XDG_STATE_HOME="${HOME}/.local/state"
+mkdir -p "${HOME}"
 
-helium="$activation/home-path/bin/helium"
-if [ "$(uname)" = Darwin ]; then
-    config_dir="$HOME/Library/Application Support/net.imput.helium"
+activation=$(nix build --impure --no-link --print-out-paths -f tests/e2e.nix activation)
+"${activation}/activate" --driver-version 1
+
+helium="${activation}/home-path/bin/helium"
+platform=$(uname)
+browser_args=(--headless --disable-gpu --no-first-run)
+if [[ "${platform}" == Darwin ]]; then
+    config_dir="${HOME}/Library/Application Support/net.imput.helium"
+    browser_args+=(--use-mock-keychain)
 else
-    config_dir="$HOME/.config/net.imput.helium"
+    config_dir="${HOME}/.config/net.imput.helium"
 fi
 
+extension_id=ldpochfccmkkmhdbclfhpagapcfdljkj
+
 check_state() {
-    jq -e '.helium.browser.layout == 2 and .helium.noise.enabled and .browser.show_home_button == false' \
-        "$config_dir/Default/Preferences"
-    jq -e '.helium.crash_reporting.mode == -1' "$config_dir/Local State"
+    jq -e '
+        if .helium.browser.layout != 2 or .helium.noise.enabled != true or .browser.show_home_button != false then
+            error("Unexpected saved preferences: " + ({layout: .helium.browser.layout, noise: .helium.noise.enabled, homeButton: .browser.show_home_button} | tostring))
+        else true end
+    ' "${config_dir}/Default/Preferences"
+    jq -e '.helium.crash_reporting.mode == -1 or error("Unexpected crash reporting mode")' "${config_dir}/Local State"
 }
 
 check_state
-test -f "$config_dir/External Extensions/ldpochfccmkkmhdbclfhpagapcfdljkj.json"
+[[ -f "${config_dir}/External Extensions/${extension_id}.json" ]]
 
-"$helium" --version
+"${helium}" --version
 
-page=$(mktemp -d)/page.html
-echo '<p>helium-flake-marker</p>' >"$page"
-"$helium" --headless --disable-gpu --dump-dom "file://$page" | grep -F helium-flake-marker
+# The render check launches the browser too. Give the extension check its
+# own copy of the provisioned inputs so it observes a fresh download.
+extension_profile="${scratch}/extension-profile"
+mkdir -p "${extension_profile}/Default"
+cp "${config_dir}/Default/Preferences" "${extension_profile}/Default/Preferences"
+cp -RL "${config_dir}/External Extensions" "${extension_profile}/External Extensions"
+
+page="${scratch}/page.html"
+echo '<p>helium-flake-marker</p>' >"${page}"
+"${helium}" "${browser_args[@]}" --dump-dom "file://${page}" | grep -F helium-flake-marker
 
 check_state
 
-if [ "$(uname)" = Linux ]; then
-    "$helium" --headless --disable-gpu about:blank &
-    browser=$!
-    for _ in $(seq 90); do
-        if [ -d "$config_dir/Default/Extensions/ldpochfccmkkmhdbclfhpagapcfdljkj" ]; then
-            break
-        fi
-        sleep 1
-    done
-    kill "$browser"
-    wait "$browser" || true
-    test -d "$config_dir/Default/Extensions/ldpochfccmkkmhdbclfhpagapcfdljkj"
-fi
+python=$(nix build --impure --no-link --print-out-paths -f tests/e2e.nix python)
+"${python}/bin/python" .github/wait-for-extension.py "${extension_profile}/Default" "${extension_id}" \
+    "${helium}" "${browser_args[@]}" --user-data-dir="${extension_profile}" --extensions-update-frequency=10 about:blank

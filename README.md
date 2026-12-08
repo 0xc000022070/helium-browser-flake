@@ -106,6 +106,12 @@ Helium overwrites the files when it exits, so activation skips the merge while H
 
 The app is installed unmodified at `Applications/Helium.app`. `commandLineArgs` and `environment` apply when Helium is started through the `helium` launcher; a launch from Finder, Spotlight or the Dock starts the bare app, which still reads the same profile directory. `setAsDefaultBrowser` is not available.
 
+Helium downloads declared Web Store extensions after launch. On macOS, enable each
+newly installed extension once in Helium when prompted, or from
+`chrome://extensions`. Helium manages later updates. Setting
+`profiles.default.services.extensionProxy = false` selects the direct Web Store
+URL for declarations that use the default `updateUrl`.
+
 ## NixOS module
 
 `nixosModules.default` installs Helium system-wide and manages enterprise policies. See [examples/04-nixos-policies.nix](examples/04-nixos-policies.nix).
