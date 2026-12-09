@@ -101,9 +101,25 @@ Helium keeps Chromium state: one `Preferences` JSON file per profile and a root 
 
 On activation the module merges the declared leaves into managed profiles and Local State and records which leaves it wrote. A leaf removed from the configuration is deleted from the file on the next activation. Everything undeclared, such as history, sessions, bookmarks and extension state, stays owned by the browser.
 
-Set `profiles.default.preferenceMode = "seed";` to apply typed and raw settings as profile defaults. The first activation in seed mode applies all declared leaves. Later activations apply new or changed declarations, preserve browser edits to other preferences, and leave in place the current values of removed defaults. Switching modes applies the new declaration and starts a fresh record of managed or seeded values. Each profile can select its own mode, and Local State remains managed. If saving the state record fails after Preferences was written, the next activation can reapply those values.
+Set `profiles.default.preferenceMode = "seed";` to apply typed and raw settings
+as profile defaults. The first activation in seed mode applies all declared
+leaves. Later activations apply new or changed declarations, preserve browser
+edits to other preferences, and leave in place the current values of removed
+defaults. Switching modes applies the new declaration and starts a fresh
+record of managed or seeded values. Each profile can select its own mode, and
+Local State remains managed.
 
-Helium overwrites the files when it exits, so activation skips the merge while Helium is running. Close it and activate again.
+Activation records pending updates before replacing Preferences. A retry
+finishes an applied update without rewriting Preferences, or retries an
+update whose input is still present. If Helium changed the file in between,
+activation keeps the current file and prints a recovery command for that
+pending update. Run the command with Helium closed to accept the current
+file. Managed settings still apply on the next activation. Resolve any
+pending update before moving the declared profile to a different path.
+
+Activation serializes writes from multiple activations. Helium manages its own
+writes, so keep it closed while activating. If Helium is already running,
+close it and activate again.
 
 ## macOS
 
