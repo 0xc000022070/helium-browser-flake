@@ -250,31 +250,24 @@
     then "Helium"
     else "helium";
 
-  emptyJson = pkgs.writeText "helium-empty.json" "{}";
+  preferencePython = pkgs.python3.withPackages (ps: [ps.simplejson]);
 
-  mkDesiredFile = name: value:
-    pkgs.writeText "helium-${lib.strings.sanitizeDerivationName name}.json" (builtins.toJSON value);
-
-  profileUpdates = lib.concatStringsSep "\n" (
-    lib.mapAttrsToList (
-      profileName: profile: let
-        desired = mkDesiredFile "profile-${profileName}" (profileSettings profile);
-        state = "${cfg.configDirectory}/.helium-browser-flake/${builtins.hashString "sha256" profileName}.json";
-        target = "${cfg.configDirectory}/${profile.path}/Preferences";
-      in ''
-        reconcile_json ${lib.escapeShellArg target} ${lib.escapeShellArg desired} ${lib.escapeShellArg state} ${profile.preferenceMode}
-      ''
-    )
+  preferencePlan = pkgs.writeText "helium-preference-plan.json" (builtins.toJSON (
+    lib.mapAttrs' (name: profile:
+      lib.nameValuePair (builtins.hashString "sha256" name) {
+        target = "${profile.path}/Preferences";
+        mode = profile.preferenceMode;
+        desired = profileSettings profile;
+      })
     cfg.profiles
-  );
-
-  localStateUpdate = lib.optionalString (localStateSettings != {}) (let
-    desired = mkDesiredFile "local-state" localStateSettings;
-    owned = "${cfg.configDirectory}/.helium-browser-flake/local-state.json";
-    target = "${cfg.configDirectory}/Local State";
-  in ''
-    reconcile_json ${lib.escapeShellArg target} ${lib.escapeShellArg desired} ${lib.escapeShellArg owned}
-  '');
+    // lib.optionalAttrs (localStateSettings != {}) {
+      local-state = {
+        target = "Local State";
+        mode = "local-state";
+        desired = localStateSettings;
+      };
+    }
+  ));
 
   mimeAssociations = builtins.listToAttrs (map (mime: {
       name = mime;
@@ -413,110 +406,8 @@ in {
       };
 
     home.activation.helium-browser = mkIf (cfg.profiles != {} || localStateSettings != {}) (lib.hm.dag.entryAfter ["writeBoundary"] ''
-      if ${pgrep} -u "$(${pkgs.coreutils}/bin/id -u)" -x ${processName} >/dev/null 2>&1; then
-        echo "helium-browser: Helium is running; skipping profile reconciliation."
-      else
-        reconcile_json() {
-          local target="$1" desired="$2" state="$3" mode="''${4:-local-state}"
-          local current=${lib.escapeShellArg emptyJson} previous=${lib.escapeShellArg emptyJson}
-          local temporary stateTemporary
-
-          ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname "$target")" "$(${pkgs.coreutils}/bin/dirname "$state")" || return 1
-
-          # Reject an invalid ownership destination before changing preferences.
-          if [ -e "$state" ] && [ ! -f "$state" ]; then
-            echo "helium-browser: expected a regular state file at $state" >&2
-            return 1
-          fi
-
-          if [ -f "$target" ]; then
-            current="$target"
-          fi
-          # A removed Preferences file represents a fresh profile for seeding.
-          if [ -f "$state" ] && { [ "$mode" != seed ] || [ -f "$target" ]; }; then
-            previous="$state"
-          fi
-          if [ "$mode" = seed ] && ${lib.getExe pkgs.jq} -e \
-            --arg target "$target" --slurpfile desired "$desired" \
-            '. == ["seed", $target, $desired[0]]' "$previous" >/dev/null 2>&1; then
-            return 0
-          fi
-
-          temporary="$(${pkgs.coreutils}/bin/mktemp "$target.tmp.XXXXXX")" || return 1
-          if ! ${lib.getExe pkgs.jq} -es \
-            --arg mode "$mode" \
-            --arg target "$target" \
-            --slurpfile previous "$previous" \
-            --slurpfile desired "$desired" \
-            '
-              def leafpaths:
-                if type == "object" and length > 0 then
-                  to_entries[] | .key as $key | .value | leafpaths | [$key] + .
-                else
-                  []
-                end;
-
-              def leafvalues:
-                . as $object
-                | reduce leafpaths as $path ({}; .[$path | tojson] = ($object | getpath($path)));
-
-              def changed($old; $new):
-                ($old | leafvalues) as $before
-                | reduce ($new | leafpaths) as $path ({};
-                    ($path | tojson) as $key
-                    | ($new | getpath($path)) as $value
-                    | if ($before | has($key)) and $before[$key] == $value then .
-                      else setpath($path; $value)
-                      end);
-
-              def previous_values:
-                $previous[0]
-                | if type == "object" then
-                    # Older records contain only the managed declaration.
-                    if $mode == "seed" then {} else . end
-                  elif type != "array" or length != 3 or (.[2] | type) != "object" then
-                    error("invalid preferences state record")
-                  elif .[0] == $mode and .[1] == $target then .[2]
-                  else {}
-                  end;
-
-              if length != 1 or (.[0] | type) != "object" then
-                error("expected one preferences object")
-              else
-                .[0]
-                | previous_values as $old
-                | if $mode == "seed" then
-                    . * changed($old; $desired[0])
-                  else
-                    delpaths([$old | select(length > 0) | leafpaths]) * $desired[0]
-                  end
-              end
-            ' "$current" > "$temporary"; then
-            ${pkgs.coreutils}/bin/rm -f "$temporary"
-            echo "helium-browser: failed to reconcile $target" >&2
-            return 1
-          fi
-
-          if ! stateTemporary="$(${pkgs.coreutils}/bin/mktemp "$state.tmp.XXXXXX")"; then
-            ${pkgs.coreutils}/bin/rm -f "$temporary"
-            return 1
-          fi
-          if ! ${lib.getExe pkgs.jq} \
-              --arg mode "$mode" --arg target "$target" \
-              'if $mode == "local-state" then . else [$mode, $target, .] end' \
-              "$desired" > "$stateTemporary" \
-            || ! ${pkgs.coreutils}/bin/chmod 600 "$temporary" "$stateTemporary" \
-            || ! ${pkgs.coreutils}/bin/mv -T "$temporary" "$target" \
-            || ! ${pkgs.coreutils}/bin/mv -T "$stateTemporary" "$state"; then
-            ${pkgs.coreutils}/bin/rm -f "$temporary" "$stateTemporary"
-            echo "helium-browser: failed to save preferences or state for $target" >&2
-            return 1
-          fi
-        }
-
-        ${profileUpdates}
-        ${localStateUpdate}
-      fi
+      run ${lib.getExe' preferencePython "python3"} -I ${./reconcile-preferences.py} ${lib.escapeShellArg cfg.configDirectory} ${preferencePlan} \
+        --pgrep ${pgrep} --process ${processName}
     '');
 
     xdg.mimeApps = mkIf cfg.setAsDefaultBrowser {

@@ -5,16 +5,22 @@ on:
     branches: [main]
     paths:
       - "**/*.nix"
+      - ".github/workflows/check-flake.yml"
       - ".github/e2e.sh"
       - ".github/wait-for-extension.py"
+      - "hm-module/*.py"
+      - "tests/*.py"
       - "flake.lock"
       - "sources.json"
 
   pull_request:
     paths:
       - "**/*.nix"
+      - ".github/workflows/check-flake.yml"
       - ".github/e2e.sh"
       - ".github/wait-for-extension.py"
+      - "hm-module/*.py"
+      - "tests/*.py"
       - "flake.lock"
       - "sources.json"
 
