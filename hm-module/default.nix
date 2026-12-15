@@ -250,22 +250,21 @@
     then "Helium"
     else "helium";
 
-  preferencePython = pkgs.python3.withPackages (ps: [ps.simplejson]);
+  preferencePerl = pkgs.perl.withPackages (ps: [ps.CpanelJSONXS]);
 
   preferencePlan = pkgs.writeText "helium-preference-plan.json" (builtins.toJSON (
-    lib.mapAttrs' (name: profile:
-      lib.nameValuePair (builtins.hashString "sha256" name) {
-        target = "${profile.path}/Preferences";
-        mode = profile.preferenceMode;
-        desired = profileSettings profile;
-      })
+    lib.mapAttrsToList (name: profile: {
+      target = "${profile.path}/Preferences";
+      state = builtins.hashString "sha256" name;
+      mode = profile.preferenceMode;
+      desired = profileSettings profile;
+    })
     cfg.profiles
-    // lib.optionalAttrs (localStateSettings != {}) {
-      local-state = {
-        target = "Local State";
-        mode = "local-state";
-        desired = localStateSettings;
-      };
+    ++ lib.optional (localStateSettings != {}) {
+      target = "Local State";
+      state = "local-state";
+      mode = "local-state";
+      desired = localStateSettings;
     }
   ));
 
@@ -406,8 +405,11 @@ in {
       };
 
     home.activation.helium-browser = mkIf (cfg.profiles != {} || localStateSettings != {}) (lib.hm.dag.entryAfter ["writeBoundary"] ''
-      run ${lib.getExe' preferencePython "python3"} -I ${./reconcile-preferences.py} ${lib.escapeShellArg cfg.configDirectory} ${preferencePlan} \
-        --pgrep ${pgrep} --process ${processName}
+      if ${pgrep} -u "$(${pkgs.coreutils}/bin/id -u)" -x ${processName} >/dev/null 2>&1; then
+        echo "helium-browser: Helium is running; skipping profile reconciliation."
+      else
+        ${preferencePerl}/bin/perl ${./reconcile-preferences.pl} ${lib.escapeShellArg cfg.configDirectory} ${preferencePlan}
+      fi
     '');
 
     xdg.mimeApps = mkIf cfg.setAsDefaultBrowser {
