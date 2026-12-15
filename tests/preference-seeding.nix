@@ -26,7 +26,10 @@
                 appearance.layout = layout;
                 inherit preferenceMode settings;
               };
-              managed.appearance.layout = "vertical";
+              managed = {
+                path = "Perfil ñ";
+                appearance.layout = "vertical";
+              };
             };
           };
         }
@@ -63,7 +66,8 @@ in
     }
 
     preferences="$TMPDIR/home/helium/Default/Preferences"
-    managed="$TMPDIR/home/helium/managed/Preferences"
+    managed="$TMPDIR/home/helium/Perfil ñ/Preferences"
+    managedState="$TMPDIR/home/helium/.helium-browser-flake/${builtins.hashString "sha256" "managed"}.json"
     localState="$TMPDIR/home/helium/Local State"
     state="$TMPDIR/home/helium/.helium-browser-flake/${record}.json"
     activate ${initial}
@@ -75,6 +79,7 @@ in
     activate ${initial}
     jq -e '.helium.browser.layout == 0 and .browser.page == "edited"' "$preferences"
     jq -e '.helium.browser.layout == 2 and .userOwned' "$managed"
+    jq -e --arg target "$managed" '.[1] == $target' "$managedState"
     jq -e '.test.mode == "managed" and .userOwned' "$localState"
 
     cp "$state" "$TMPDIR/state-before"
@@ -120,5 +125,47 @@ in
     echo '{"browser":{"managedOnly":"nix"}}' > "$state"
     activate ${managedWithoutDefault}
     jq -e '.browser | has("managedOnly") | not' "$preferences"
+
+    # Numbers keep their original text, including doubles and large integers.
+    echo '{"numbers":[1.0,0.30000000000000004,1734250000.1234567,18446744073709551616,1e-7]}' > "$preferences"
+    activate ${managedWithoutDefault}
+    grep -F '"numbers":[1.0,0.30000000000000004,1734250000.1234567,18446744073709551616,1e-7]' "$preferences"
+
+    # Fail the Nth rename: 1 saves the pending record, 2 Preferences, 3 the final record.
+    cat > "$TMPDIR/FailRename.pm" <<'EOF'
+    package FailRename;
+    my $count = 0;
+    *CORE::GLOBAL::rename = sub {
+      if (++$count == $ENV{FAIL_RENAME}) { $! = 5; return 0 }
+      return CORE::rename($_[0], $_[1]);
+    };
+    1;
+    EOF
+    interrupt() {
+      rm -r "$TMPDIR/home"
+      activate ${initial}
+      if PERL5OPT="-I$TMPDIR -MFailRename" FAIL_RENAME="$1" activate ${changed}; then
+        echo "activation unexpectedly survived failed rename $1" >&2
+        exit 1
+      fi
+    }
+
+    for step in 1 2 3; do
+      interrupt "$step"
+      activate ${changed}
+      jq -e '.helium.browser.layout == 2 and (.browser | has("extra"))' "$preferences"
+      jq -e '.[0] == "seed"' "$state"
+    done
+
+    for step in 2 3; do
+      interrupt "$step"
+      jq -e '.[0] == "pending"' "$state"
+      echo '{"helium":{"browser":{"layout":0}}}' > "$preferences"
+      activate ${changed} 2> "$TMPDIR/warning"
+      grep -F "changed after an interrupted update" "$TMPDIR/warning"
+      jq -e '. == {"helium":{"browser":{"layout":0}}}' "$preferences"
+      jq -e '.[0] == "seed"' "$state"
+    done
+
     touch "$out"
   ''
